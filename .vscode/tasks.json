@@ -1,0 +1,30 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Tüm Sistemi Başlat (Backend + USB Köprüsü + Web)",
+      "type": "shell",
+      "command": ".\\SISTEMI_BASLAT.bat",
+      "problemMatcher": [],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Sadece Backend Başlat (Node.js)",
+      "type": "shell",
+      "command": "node server.js",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Sadece Telefon USB Köprüsünü Bağla (ADB)",
+      "type": "shell",
+      "command": "& 'C:\\Users\\habib\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe' reverse tcp:3000 tcp:3000",
+      "problemMatcher": []
+    }
+  ]
+}

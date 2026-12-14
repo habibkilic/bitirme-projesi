@@ -1,0 +1,26 @@
+# Node.js / Backend
+backend/node_modules/
+backend/data.db
+backend/data.db-shm
+backend/data.db-wal
+*.log
+
+# Android / Gradle
+android_app/.gradle/
+android_app/.idea/
+android_app/.kotlin/
+android_app/local.properties
+android_app/build/
+android_app/app/build/
+*.iml
+*.hprof
+.cxx/
+captures/
+
+# Geçici ve proje dışı dosyalar
+chained_cars_unity/
+phone_screen*.png
+cp210x.zip
+*.tmp
+.DS_Store
+Thumbs.db
