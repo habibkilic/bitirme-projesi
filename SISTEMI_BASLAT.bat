@@ -36,7 +36,7 @@ echo.
 echo  Simdi yapmaniz gereken 3 kucuk adim:
 echo   1. Telefonunuzu USB kablosuyla bilgisayara baglayin (ekran kilidini acin).
 echo   2. Telefonunuzdaki "Kestirimci Bakim" uygulamasini acin (admin / admin123).
-echo   3. Tarayicinizda kayitli Wokwi projenizi acip "Play" (Yesil baslat butonu) dugmesine basin.
+echo   3. Telefonunuzun Hotspot (Wi-Fi) paylasimini acin ve ESP32 devresini guce/USB'ye takin.
 echo.
 echo  (Bu pencereyi kapatabilirsiniz, arka plandaki sunucu pencereleri calismaya devam eder.)
 echo ======================================================================

@@ -138,7 +138,7 @@ fun MainScreen(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (state.isDeviceStreaming) "ESP32" else "Wokwi Bekleniyor",
+                                text = if (state.isDeviceStreaming) "ESP32" else "ESP32 Bekleniyor",
                                 color = if (state.isDeviceStreaming) AccentGreen else AccentAmber,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
@@ -279,14 +279,14 @@ fun MainScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "Telefon Bağlı (USB Aktif) - Wokwi Devresi Bekleniyor",
+                                    text = "Telefon Bağlı (USB Aktif) - ESP32 Cihazı Bekleniyor",
                                     color = AccentAmber,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "Telefonunuz sunucuya bağlı. Canlı veri görmek için Wokwi simülasyonunu başlatın (Play). Aşağıda son kaydedilen veriler gösterilmektedir ($ago).",
+                                    text = "Telefonunuz sunucuya bağlı. Canlı veri görmek için ESP32 cihazının enerjisinin ve Wi-Fi bağlantısının açık olduğundan emin olun. Aşağıda son kaydedilen veriler gösterilmektedir ($ago).",
                                     color = Color(0xFFFDE68A),
                                     fontSize = 11.5.sp
                                 )

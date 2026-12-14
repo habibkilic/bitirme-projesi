@@ -348,8 +348,8 @@
     <div id="offlineNotice" class="offline-banner" style="display: none;">
       <span style="font-size: 22px;">⏸️</span>
       <div id="offlineNoticeText">
-        <strong>Devre Simülasyonu Durduruldu:</strong> ESP32'den canlı telemetri akışı gelmiyor.
-        Aşağıdaki grafikler ve değerler <strong>durdurulmadan önceki son kaydedilmiş verilerdir</strong>.
+        <strong>ESP32 Cihaz Akışı Durdu:</strong> ESP32'den canlı telemetri akışı gelmiyor.
+        Aşağıdaki grafikler ve değerler <strong>bağlantı kesilmeden önceki son kaydedilmiş verilerdir</strong>.
       </div>
     </div>
 
@@ -876,7 +876,7 @@
           const agoText = secondsAgo != null ? `${secondsAgo} sn önce` : 'veri yok';
           deviceStatus.innerText = `ESP32: Durdu (${agoText})`;
           offlineNotice.style.display = 'flex';
-          offlineNoticeText.innerHTML = `<strong>Devre Simülasyonu Durduruldu:</strong> ESP32'den canlı telemetri akışı gelmiyor (${agoText}). Aşağıdaki grafikler ve değerler <strong>durdurulmadan önceki son kaydedilmiş verilerdir</strong>.`;
+          offlineNoticeText.innerHTML = `<strong>ESP32 Cihaz Akışı Durdu:</strong> ESP32'den canlı telemetri akışı gelmiyor (${agoText}). Aşağıdaki grafikler ve değerler <strong>bağlantı kesilmeden önceki son kaydedilmiş verilerdir</strong>.`;
           if (tagTemp) tagTemp.style.display = 'inline-block';
           if (tagVib) tagVib.style.display = 'inline-block';
           if (tagSound) tagSound.style.display = 'inline-block';
