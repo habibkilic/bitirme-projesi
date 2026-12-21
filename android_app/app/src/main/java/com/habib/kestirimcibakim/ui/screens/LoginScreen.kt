@@ -1,5 +1,6 @@
 package com.habib.kestirimcibakim.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,28 +14,34 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.habib.kestirimcibakim.R
 import com.habib.kestirimcibakim.ui.theme.*
 import com.habib.kestirimcibakim.ui.viewmodel.MainViewModel
 
 @Composable
 fun LoginScreen(
     viewModel: MainViewModel,
+    onSaveServerUrl: (String) -> Unit = { viewModel.updateServerUrl(it) },
     onLoginSuccess: () -> Unit
 ) {
+    val state by viewModel.uiState.collectAsState()
     var username by remember { mutableStateOf("admin") }
     var password by remember { mutableStateOf("admin123") }
     var phone by remember { mutableStateOf("+90 555 123 4567") }
+    var serverUrlText by remember(state.currentServerUrl) { mutableStateOf(state.currentServerUrl) }
     var isLoading by remember { mutableStateOf(false) }
 
     Box(
@@ -50,20 +57,19 @@ fun LoginScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Logo / İkon
+            // Logo / Kalp Ritmi İkonu
             Box(
                 modifier = Modifier
-                    .size(68.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFF1E293B))
-                    .border(1.dp, CardBorder, RoundedCornerShape(20.dp)),
+                    .size(76.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xFF0E172A))
+                    .border(1.5.dp, Color(0x6638BDF8), RoundedCornerShape(22.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Shield,
-                    contentDescription = null,
-                    tint = AccentBlue,
-                    modifier = Modifier.size(38.dp)
+                Image(
+                    painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                    contentDescription = "Kestirimci Bakım Logosu",
+                    modifier = Modifier.size(68.dp)
                 )
             }
 
@@ -221,6 +227,41 @@ fun LoginScreen(
                         )
                     )
 
+                    // Sunucu Adresi (Wi-Fi / Hotspot IP)
+                    OutlinedTextField(
+                        value = serverUrlText,
+                        onValueChange = { serverUrlText = it },
+                        label = {
+                            Text(
+                                if (state.isServerConnected) "Sunucu Wi-Fi Adresi (🟢 Bağlı)"
+                                else "Sunucu Wi-Fi Adresi (🔴 Bağlanıyor...)"
+                            )
+                        },
+                        placeholder = { Text("http://192.168.x.x:3000/") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Wifi,
+                                contentDescription = null,
+                                tint = if (state.isServerConnected) AccentGreen else AccentAmber
+                            )
+                        },
+                        trailingIcon = {
+                            TextButton(onClick = { onSaveServerUrl(serverUrlText) }) {
+                                Text("Bağlan", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AccentBlue)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = if (state.isServerConnected) AccentGreen else AccentBlue,
+                            unfocusedBorderColor = CardBorder,
+                            focusedTextColor = TextMain,
+                            unfocusedTextColor = TextMain,
+                            focusedLabelColor = if (state.isServerConnected) AccentGreen else AccentAmber,
+                            unfocusedLabelColor = TextMuted
+                        )
+                    )
+
                     // Bilgilendirme Rozeti
                     Box(
                         modifier = Modifier
@@ -243,6 +284,9 @@ fun LoginScreen(
                     Button(
                         onClick = {
                             if (username.isNotBlank() && password.isNotBlank()) {
+                                if (serverUrlText.trim() != state.currentServerUrl) {
+                                    onSaveServerUrl(serverUrlText)
+                                }
                                 isLoading = true
                                 viewModel.login(username, password, phone) { success ->
                                     isLoading = false

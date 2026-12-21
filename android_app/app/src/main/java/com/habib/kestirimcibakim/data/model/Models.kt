@@ -2,6 +2,20 @@ package com.habib.kestirimcibakim.data.model
 
 import com.google.gson.annotations.SerializedName
 
+data class BaselineProfile(
+    @SerializedName("mean_temp") val meanTemp: Float? = null,
+    @SerializedName("lower_temp") val lowerTemp: Float? = null,
+    @SerializedName("upper_temp") val upperTemp: Float? = null,
+    @SerializedName("mean_vib") val meanVib: Float? = null,
+    @SerializedName("lower_vib") val lowerVib: Float? = null,
+    @SerializedName("upper_vib") val upperVib: Float? = null,
+    @SerializedName("mean_sound") val meanSound: Float? = null,
+    @SerializedName("lower_sound") val lowerSound: Float? = null,
+    @SerializedName("upper_sound") val upperSound: Float? = null,
+    @SerializedName("source") val source: String? = null,
+    @SerializedName("updated_at") val updatedAt: String? = null
+)
+
 data class StatusResponse(
     @SerializedName("status") val status: String,
     @SerializedName("mqtt_connected") val mqttConnected: Boolean,
@@ -12,6 +26,7 @@ data class StatusResponse(
     @SerializedName("anomaly_sms_sent") val anomalySmsSent: Boolean = false,
     @SerializedName("anomaly_param") val anomalyParam: String? = null,
     @SerializedName("latest_data") val latestData: TelemetryData?,
+    @SerializedName("baseline") val baseline: BaselineProfile? = null,
     @SerializedName("server_time") val serverTime: String?
 )
 

@@ -23,7 +23,10 @@ fun MetricCard(
     value: String,
     valueColor: Color,
     zScore: Float?,
-    isFrozen: Boolean = false
+    isFrozen: Boolean = false,
+    normalRangeText: String? = null,
+    isCalibrating: Boolean = false,
+    isRangeExceeded: Boolean = false
 ) {
     Box(
         modifier = modifier
@@ -107,6 +110,47 @@ fun MetricCard(
                     )
                 }
             }
+
+            // Normal Değer Aralığı Şeridi (Kalibrasyon Sonrası)
+            if (isCalibrating || normalRangeText != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                val (rangeBg, rangeBorder, rangeColor, prefix) = when {
+                    isCalibrating -> Quadruple(
+                        Color(0x1F38BDF8), Color(0x5938BDF8), AccentBlue, "🔄 Kalibrasyon:"
+                    )
+                    isRangeExceeded -> Quadruple(
+                        Color(0x26EF4444), Color(0x73EF4444), Color(0xFFFCA5A5), "🚨 Eşik Aşıldı!"
+                    )
+                    else -> Quadruple(
+                        Color(0x1A22C55E), Color(0x4D22C55E), Color(0xFF86EFAC), "✅ Normal Aralık:"
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(rangeBg, RoundedCornerShape(8.dp))
+                        .border(1.dp, rangeBorder, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = prefix,
+                        color = rangeColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (isCalibrating) "Öğreniliyor..." else (normalRangeText ?: ""),
+                        color = rangeColor,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
         }
     }
 }
+
+private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)

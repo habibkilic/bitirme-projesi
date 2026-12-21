@@ -38,6 +38,7 @@ import com.habib.kestirimcibakim.ui.viewmodel.MainViewModel
 @Composable
 fun MainScreen(
     viewModel: MainViewModel = viewModel(),
+    onSaveServerUrl: (String) -> Unit = { viewModel.updateServerUrl(it) },
     onSendTestNotification: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -109,8 +110,9 @@ fun MainScreen(
                                     )
                             )
                             Spacer(modifier = Modifier.width(4.dp))
+                            val isUsbMode = state.currentServerUrl.contains("localhost") || state.currentServerUrl.contains("127.0.0.1")
                             Text(
-                                text = if (state.isServerConnected) "USB" else "Yok",
+                                text = if (state.isServerConnected) (if (isUsbMode) "USB" else "Wi-Fi") else "Yok",
                                 color = if (state.isServerConnected) AccentGreen else AccentRed,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
@@ -253,7 +255,7 @@ fun MainScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "USB kablosunun takılı olduğundan ve bilgisayarda sunucunun çalıştığından emin olun.",
+                                    text = "Bilgisayarın telefonunuzun Hotspot ağına bağlı olduğundan ve Ayarlar'daki Sunucu IP adresinin (${state.currentServerUrl}) doğru olduğundan emin olun.",
                                     color = Color(0xFFFCA5A5),
                                     fontSize = 11.5.sp
                                 )
@@ -279,7 +281,7 @@ fun MainScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "Telefon Bağlı (USB Aktif) - ESP32 Cihazı Bekleniyor",
+                                    text = "Telefon Sunucuya Bağlı - ESP32 Cihazı Bekleniyor",
                                     color = AccentAmber,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
@@ -299,36 +301,59 @@ fun MainScreen(
             // 2. Metrik Kartları
             item {
                 val cur = state.latestTelemetry
+                val base = state.baseline
                 val isFrozen = !state.isDeviceStreaming
+                val isCalib = state.systemState == "CALIBRATING"
+
+                val tempVal = cur?.effectiveTemp ?: 0f
+                val vibVal = cur?.effectiveVib ?: 0f
+                val soundVal = cur?.effectiveSound ?: 0f
+
+                val tempRangeTxt = if (base?.lowerTemp != null && base.upperTemp != null)
+                    String.format("%.1f – %.1f °C", base.lowerTemp, base.upperTemp) else null
+                val vibRangeTxt = if (base?.lowerVib != null && base.upperVib != null)
+                    String.format("%.2f – %.2f m/s²", base.lowerVib, base.upperVib) else null
+                val soundRangeTxt = if (base?.lowerSound != null && base.upperSound != null)
+                    String.format("%.1f – %.1f dB", base.lowerSound, base.upperSound) else null
+
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     MetricCard(
                         modifier = Modifier.fillMaxWidth(),
                         title = "DS18B20 Sıcaklık",
                         icon = "🌡️",
-                        value = String.format("%.1f °C", cur?.effectiveTemp ?: 0f),
+                        value = String.format("%.1f °C", tempVal),
                         valueColor = AccentBlue,
                         zScore = cur?.zTemp,
-                        isFrozen = isFrozen
+                        isFrozen = isFrozen,
+                        normalRangeText = tempRangeTxt,
+                        isCalibrating = isCalib,
+                        isRangeExceeded = base?.upperTemp != null && tempVal > base.upperTemp
                     )
 
                     MetricCard(
                         modifier = Modifier.fillMaxWidth(),
                         title = "MPU-6050 Vektörel İvme",
                         icon = "📳",
-                        value = String.format("%.2f m/s²", cur?.effectiveVib ?: 0f),
+                        value = String.format("%.2f m/s²", vibVal),
                         valueColor = AccentPurple,
                         zScore = cur?.zVib,
-                        isFrozen = isFrozen
+                        isFrozen = isFrozen,
+                        normalRangeText = vibRangeTxt,
+                        isCalibrating = isCalib,
+                        isRangeExceeded = base?.upperVib != null && vibVal > base.upperVib
                     )
 
                     MetricCard(
                         modifier = Modifier.fillMaxWidth(),
                         title = "MAX4466 Akustik Ses",
                         icon = "🔊",
-                        value = String.format("%.1f dB", cur?.effectiveSound ?: 0f),
+                        value = String.format("%.1f dB", soundVal),
                         valueColor = AccentAmber,
                         zScore = cur?.zSound,
-                        isFrozen = isFrozen
+                        isFrozen = isFrozen,
+                        normalRangeText = soundRangeTxt,
+                        isCalibrating = isCalib,
+                        isRangeExceeded = base?.upperSound != null && soundVal > base.upperSound
                     )
                 }
             }
@@ -337,7 +362,9 @@ fun MainScreen(
             item {
                 MiniTelemetryChart(
                     modifier = Modifier.fillMaxWidth(),
-                    history = state.historyList
+                    history = state.historyList,
+                    baseline = state.baseline,
+                    isCalibrating = state.systemState == "CALIBRATING"
                 )
             }
 
@@ -462,7 +489,7 @@ fun MainScreen(
             phone = state.userPhone,
             onDismiss = { showSettingsDialog = false },
             onSave = { newUrl ->
-                viewModel.updateServerUrl(newUrl)
+                onSaveServerUrl(newUrl)
                 showSettingsDialog = false
             },
             onOpenUserManagement = {
@@ -751,7 +778,7 @@ fun SettingsDialog(
                     TextButton(onClick = { urlText = "http://localhost:3000/" }) {
                         Text(text = "🔌 USB", fontSize = 11.sp)
                     }
-                    TextButton(onClick = { urlText = "http://10.70.56.198:3000/" }) {
+                    TextButton(onClick = { urlText = "http://10.70.56.142:3000/" }) {
                         Text(text = "📶 Wi-Fi", fontSize = 11.sp)
                     }
                     TextButton(onClick = { urlText = "http://10.0.2.2:3000/" }) {

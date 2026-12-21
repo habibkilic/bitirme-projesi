@@ -13,15 +13,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.habib.kestirimcibakim.data.model.BaselineProfile
 import com.habib.kestirimcibakim.data.model.TelemetryData
 import com.habib.kestirimcibakim.ui.theme.*
 
@@ -35,7 +38,9 @@ enum class ChartMetric(val label: String, val unit: String, val color: Color) {
 @Composable
 fun MiniTelemetryChart(
     modifier: Modifier = Modifier,
-    history: List<TelemetryData>
+    history: List<TelemetryData>,
+    baseline: BaselineProfile? = null,
+    isCalibrating: Boolean = false
 ) {
     var selectedMetric by remember { mutableStateOf(ChartMetric.ALL) }
 
@@ -144,14 +149,71 @@ fun MiniTelemetryChart(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // 2.5 Tek Sensör Normal Aralık Bilgi Şeridi
+                val activeBounds: Pair<Float, Float>? = when (selectedMetric) {
+                    ChartMetric.TEMP -> if (baseline?.lowerTemp != null && baseline.upperTemp != null)
+                        baseline.lowerTemp to baseline.upperTemp else null
+                    ChartMetric.VIB -> if (baseline?.lowerVib != null && baseline.upperVib != null)
+                        baseline.lowerVib to baseline.upperVib else null
+                    ChartMetric.SOUND -> if (baseline?.lowerSound != null && baseline.upperSound != null)
+                        baseline.lowerSound to baseline.upperSound else null
+                    ChartMetric.ALL -> null
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            when {
+                                isCalibrating -> Color(0x1F38BDF8)
+                                activeBounds != null -> Color(0x1F22C55E)
+                                else -> Color(0xFF0F172A)
+                            }
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = when {
+                                isCalibrating -> Color(0x5538BDF8)
+                                activeBounds != null -> Color(0x5522C55E)
+                                else -> CardBorder
+                            },
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    val hintText = when {
+                        isCalibrating -> "🔄 Kalibrasyon yapılıyor — normal aralık bandı hesaplanıyor..."
+                        activeBounds != null -> {
+                            val fmt = if (selectedMetric == ChartMetric.VIB) "%.2f" else "%.1f"
+                            "✅ Normal Bant: ${String.format(fmt, activeBounds.first)} – ${String.format(fmt, activeBounds.second)} ${selectedMetric.unit}  (Üst Eşik: Kırmızı Çizgi)"
+                        }
+                        selectedMetric == ChartMetric.ALL -> "💡 Normal aralık bandını görmek için yukarıdan tek bir sensör seçin"
+                        else -> "ℹ️ Normal aralık için kalibrasyon bekleniyor"
+                    }
+                    Text(
+                        text = hintText,
+                        color = when {
+                            isCalibrating -> AccentBlue
+                            activeBounds != null -> Color(0xFF86EFAC)
+                            else -> TextMuted
+                        },
+                        fontSize = 10.5.sp,
+                        fontWeight = if (activeBounds != null) FontWeight.SemiBold else FontWeight.Normal,
+                        fontFamily = if (activeBounds != null) FontFamily.Monospace else FontFamily.Default
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // 3. Grafik Alanı
                 if (safeHistory.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(170.dp),
+                            .height(175.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -169,14 +231,29 @@ fun MiniTelemetryChart(
                     val vibData = safeHistory.map { it.effectiveVib }
                     val soundData = safeHistory.map { it.effectiveSound }
 
-                    val (tempMin, tempMax) = getDynamicRange(tempData, 20f, 40f)
-                    val (vibMin, vibMax) = getDynamicRange(vibData, 5f, 20f)
-                    val (soundMin, soundMax) = getDynamicRange(soundData, 30f, 80f)
+                    val (tempMin, tempMax) = getDynamicRangeWithBaseline(
+                        tempData,
+                        if (selectedMetric == ChartMetric.TEMP) activeBounds?.first else null,
+                        if (selectedMetric == ChartMetric.TEMP) activeBounds?.second else null,
+                        20f, 40f, 0.6f
+                    )
+                    val (vibMin, vibMax) = getDynamicRangeWithBaseline(
+                        vibData,
+                        if (selectedMetric == ChartMetric.VIB) activeBounds?.first else null,
+                        if (selectedMetric == ChartMetric.VIB) activeBounds?.second else null,
+                        5f, 20f, 0.3f
+                    )
+                    val (soundMin, soundMax) = getDynamicRangeWithBaseline(
+                        soundData,
+                        if (selectedMetric == ChartMetric.SOUND) activeBounds?.first else null,
+                        if (selectedMetric == ChartMetric.SOUND) activeBounds?.second else null,
+                        30f, 80f, 3.0f
+                    )
 
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(170.dp)
+                            .height(175.dp)
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val w = size.width
@@ -195,18 +272,26 @@ fun MiniTelemetryChart(
 
                             when (selectedMetric) {
                                 ChartMetric.ALL -> {
-                                    // 3 metriği de akıllı bağıl normalizasyonla çiz
                                     drawMetricSeries(tempData, tempMin, tempMax, AccentBlue, w, h, fill = false)
                                     drawMetricSeries(vibData, vibMin, vibMax, AccentPurple, w, h, fill = false)
                                     drawMetricSeries(soundData, soundMin, soundMax, AccentAmber, w, h, fill = false)
                                 }
                                 ChartMetric.TEMP -> {
+                                    if (activeBounds != null && !isCalibrating) {
+                                        drawNormalRangeBand(activeBounds.first, activeBounds.second, tempMin, tempMax, w, h)
+                                    }
                                     drawMetricSeries(tempData, tempMin, tempMax, AccentBlue, w, h, fill = true)
                                 }
                                 ChartMetric.VIB -> {
+                                    if (activeBounds != null && !isCalibrating) {
+                                        drawNormalRangeBand(activeBounds.first, activeBounds.second, vibMin, vibMax, w, h)
+                                    }
                                     drawMetricSeries(vibData, vibMin, vibMax, AccentPurple, w, h, fill = true)
                                 }
                                 ChartMetric.SOUND -> {
+                                    if (activeBounds != null && !isCalibrating) {
+                                        drawNormalRangeBand(activeBounds.first, activeBounds.second, soundMin, soundMax, w, h)
+                                    }
                                     drawMetricSeries(soundData, soundMin, soundMax, AccentAmber, w, h, fill = true)
                                 }
                             }
@@ -276,20 +361,76 @@ fun MiniTelemetryChart(
     }
 }
 
-private fun getDynamicRange(values: List<Float>, defaultMin: Float, defaultMax: Float): Pair<Float, Float> {
-    if (values.isEmpty()) return defaultMin to defaultMax
-    val min = values.minOrNull() ?: defaultMin
-    val max = values.maxOrNull() ?: defaultMax
+private fun getDynamicRangeWithBaseline(
+    values: List<Float>,
+    baseLow: Float?,
+    baseHigh: Float?,
+    defaultMin: Float,
+    defaultMax: Float,
+    minPad: Float
+): Pair<Float, Float> {
+    val all = buildList {
+        addAll(values)
+        if (baseLow != null) add(baseLow)
+        if (baseHigh != null) add(baseHigh)
+    }
+    if (all.isEmpty()) return defaultMin to defaultMax
+    val min = all.minOrNull() ?: defaultMin
+    val max = all.maxOrNull() ?: defaultMax
     val diff = max - min
 
-    // Değerler sabitse (örn: hepsi 33.0 ise) ortalamanın etrafında net boşluk bırak
     return if (diff < 0.5f) {
-        val pad = if (max == 0f) 5f else kotlin.math.max(max * 0.1f, 3f)
+        val pad = kotlin.math.max(minPad, if (max == 0f) 5f else kotlin.math.max(max * 0.08f, 1.5f))
         (min - pad) to (max + pad)
     } else {
-        val pad = diff * 0.18f
+        val pad = kotlin.math.max(diff * 0.2f, minPad)
         (min - pad) to (max + pad)
     }
+}
+
+private fun DrawScope.drawNormalRangeBand(
+    lowVal: Float,
+    highVal: Float,
+    minVal: Float,
+    maxVal: Float,
+    width: Float,
+    height: Float
+) {
+    val range = (maxVal - minVal).coerceAtLeast(0.001f)
+    val normHigh = ((highVal - minVal) / range).coerceIn(0.04f, 0.96f)
+    val normLow = ((lowVal - minVal) / range).coerceIn(0.04f, 0.96f)
+
+    val yHigh = height - (normHigh * height)
+    val yLow = height - (normLow * height)
+    val topY = kotlin.math.min(yHigh, yLow)
+    val bandHeight = kotlin.math.abs(yLow - yHigh).coerceAtLeast(2f)
+
+    // Yeşil yarı saydam normal çalışma bölgesi
+    drawRect(
+        color = Color(0x2622C55E),
+        topLeft = Offset(0f, topY),
+        size = Size(width, bandHeight)
+    )
+
+    val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+
+    // Üst Eşik (Anomali Sınırı - Kırmızı Kesikli Çizgi)
+    drawLine(
+        color = AccentRed.copy(alpha = 0.9f),
+        start = Offset(0f, yHigh),
+        end = Offset(width, yHigh),
+        strokeWidth = 1.6.dp.toPx(),
+        pathEffect = dash
+    )
+
+    // Alt Sınır (Yeşil Kesikli Çizgi)
+    drawLine(
+        color = AccentGreen.copy(alpha = 0.8f),
+        start = Offset(0f, yLow),
+        end = Offset(width, yLow),
+        strokeWidth = 1.3.dp.toPx(),
+        pathEffect = dash
+    )
 }
 
 private fun DrawScope.drawMetricSeries(
@@ -327,10 +468,10 @@ private fun DrawScope.drawMetricSeries(
         lastX = x
         lastY = y
 
-        // Nokta çiz
+        // Nokta çiz (40 noktada akıcı görünüm için kompakt yarıçap)
         drawCircle(
             color = color,
-            radius = 2.8.dp.toPx(),
+            radius = 2.0.dp.toPx(),
             center = Offset(x, y)
         )
     }

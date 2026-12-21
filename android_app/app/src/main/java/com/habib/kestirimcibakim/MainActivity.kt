@@ -28,6 +28,16 @@ class MainActivity : ComponentActivity() {
             KestirimciBakimTheme {
                 val viewModel: MainViewModel = viewModel()
                 val state by viewModel.uiState.collectAsState()
+                val prefs = remember { getSharedPreferences("kestirimci_prefs", MODE_PRIVATE) }
+
+                LaunchedEffect(Unit) {
+                    viewModel.initSavedServerUrl(prefs.getString("server_url", null))
+                }
+
+                val saveServerUrl: (String) -> Unit = { rawUrl ->
+                    val clean = viewModel.updateServerUrl(rawUrl)
+                    prefs.edit().putString("server_url", clean).apply()
+                }
 
                 // Android 13+ (API 33+) Bildirim ve SMS İzin İsteme Launcher'ı
                 val permissionLauncher = rememberLauncherForActivityResult(
@@ -83,6 +93,7 @@ class MainActivity : ComponentActivity() {
                 if (state.isLoggedIn) {
                     MainScreen(
                         viewModel = viewModel,
+                        onSaveServerUrl = saveServerUrl,
                         onSendTestNotification = {
                             NotificationHelper.showTestNotification(this@MainActivity)
                         }
@@ -90,6 +101,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     LoginScreen(
                         viewModel = viewModel,
+                        onSaveServerUrl = saveServerUrl,
                         onLoginSuccess = {
                             // state.isLoggedIn otomatik olarak güncellenir
                         }

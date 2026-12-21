@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 
 data class MainUiState(
     val latestTelemetry: TelemetryData? = null,
+    val baseline: BaselineProfile? = null,
     val historyList: List<TelemetryData> = emptyList(),
     val alarmList: List<AlarmItem> = emptyList(),
     val systemState: String = "BEKLENİYOR",
@@ -35,7 +36,7 @@ data class MainUiState(
     val userPhone: String? = null,
     val usersList: List<UserItem> = emptyList(),
     val contactsList: List<ContactItem> = emptyList(),
-    val currentServerUrl: String = "http://localhost:3000/",
+    val currentServerUrl: String = "http://10.70.56.142:3000/",
     val toastMessage: String? = null
 )
 
@@ -52,7 +53,7 @@ class MainViewModel : ViewModel() {
         viewModelScope.launch {
             while (isActive) {
                 fetchData()
-                delay(1500) // 1.5 saniyede bir güncelle
+                delay(500) // 500 ms'de bir akıcı canlı grafik güncellemesi
             }
         }
     }
@@ -61,7 +62,7 @@ class MainViewModel : ViewModel() {
         val api = ApiClient.getService(_uiState.value.currentServerUrl)
         try {
             val statusRes = api.getStatus()
-            val historyRes = api.getTelemetryHistory(limit = 25)
+            val historyRes = api.getTelemetryHistory(limit = 40)
             val alarmsRes = api.getAlarms(limit = 10)
 
             _uiState.update { current ->
@@ -75,6 +76,7 @@ class MainViewModel : ViewModel() {
                     anomalySmsSent = statusRes.anomalySmsSent,
                     anomalyParam = statusRes.anomalyParam,
                     latestTelemetry = statusRes.latestData ?: current.latestTelemetry,
+                    baseline = statusRes.baseline ?: current.baseline,
                     systemState = statusRes.latestData?.state ?: current.systemState,
                     historyList = if (historyRes.isNotEmpty()) historyRes else current.historyList,
                     alarmList = alarmsRes
@@ -318,10 +320,37 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun updateServerUrl(url: String) {
-        _uiState.update { it.copy(currentServerUrl = url) }
-        ApiClient.getService(url)
-        showToast("Sunucu adresi güncellendi: $url")
+    fun normalizeServerUrl(raw: String): String {
+        var u = raw.trim()
+        if (u.isEmpty()) return "http://10.70.56.142:3000/"
+        if (!u.startsWith("http://") && !u.startsWith("https://")) {
+            u = "http://$u"
+        }
+        val withoutProto = u.substringAfter("://").trimEnd('/')
+        if (!withoutProto.contains(":")) {
+            u = u.trimEnd('/') + ":3000/"
+        } else if (!u.endsWith("/")) {
+            u = "$u/"
+        }
+        return u
+    }
+
+    fun initSavedServerUrl(savedUrl: String?) {
+        if (!savedUrl.isNullOrBlank()) {
+            val clean = normalizeServerUrl(savedUrl)
+            _uiState.update { it.copy(currentServerUrl = clean) }
+            ApiClient.getService(clean)
+        }
+    }
+
+    fun updateServerUrl(url: String, silent: Boolean = false): String {
+        val clean = normalizeServerUrl(url)
+        _uiState.update { it.copy(currentServerUrl = clean) }
+        ApiClient.getService(clean)
+        if (!silent) {
+            showToast("Sunucu adresi güncellendi: $clean")
+        }
+        return clean
     }
 
     fun showToast(msg: String) {

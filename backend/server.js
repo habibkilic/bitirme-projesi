@@ -2,7 +2,28 @@ const express = require('express');
 const cors = require('cors');
 const mqtt = require('mqtt');
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
 const { DatabaseSync } = require('node:sqlite');
+
+function getLanUrls(port) {
+  const ifaces = os.networkInterfaces();
+  const wifiList = [];
+  const otherList = [];
+  for (const [name, addrs] of Object.entries(ifaces)) {
+    for (const addr of addrs || []) {
+      if (addr.family === 'IPv4' && !addr.internal) {
+        const url = `http://${addr.address}:${port}/`;
+        if (/wi-?fi|wlan|wireless/i.test(name)) {
+          wifiList.push({ name, ip: addr.address, url });
+        } else {
+          otherList.push({ name, ip: addr.address, url });
+        }
+      }
+    }
+  }
+  return [...wifiList, ...otherList];
+}
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -581,6 +602,7 @@ app.get('/api/status', (req, res) => {
     anomaly_param: lastAnomalyParam,
     latest_data: latestData,
     baseline: baselineProfile,
+    lan_urls: getLanUrls(PORT),
     server_time: new Date().toISOString()
   });
 });
@@ -872,12 +894,27 @@ app.post('/api/sms/send-test', (req, res) => {
   }
 });
 
+// 13. Android APK Doğrudan İndirme (Kablosuz / Wi-Fi Kurulum İçin)
+app.get('/download/app.apk', (req, res) => {
+  const apkPath = path.join(__dirname, '..', 'android_app', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
+  if (!fs.existsSync(apkPath)) {
+    return res.status(404).send('APK dosyasi bulunamadi. Lutfen once uygulamayi derleyin.');
+  }
+  res.download(apkPath, 'KestirimciBakim.apk');
+});
+
 // -----------------------------------------------------------------------------
 // SUNUCUYU BAŞLAT
 // -----------------------------------------------------------------------------
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
+  const lans = getLanUrls(PORT);
   console.log('\n=============================================================');
   console.log(`🚀 Node.js Backend Servisi Çalışıyor: http://localhost:${PORT}`);
   console.log(`📊 Web Kontrol Paneli: http://localhost:${PORT}`);
+  if (lans.length > 0) {
+    lans.forEach(l => {
+      console.log(`📱 Mobil Wi-Fi / Hotspot Adresi (${l.name}): ${l.url}`);
+    });
+  }
   console.log('=============================================================\n');
 });
