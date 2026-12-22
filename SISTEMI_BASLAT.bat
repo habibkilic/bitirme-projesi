@@ -1,5 +1,4 @@
 @echo off
-chcp 65001 >nul
 setlocal EnableDelayedExpansion
 title Kestirimci Bakim Sistemi - Tek Tikla Baslatici
 color 0b
@@ -29,8 +28,7 @@ echo [2/5] Wi-Fi / Hotspot erisimi icin Guvenlik Duvari kontrol ediliyor...
 netsh advfirewall firewall show rule name="Kestirimci Bakim Port 3000" >nul 2>&1
 if %errorlevel% neq 0 (
     echo      ^> Port 3000 izni ekleniyor (Yonetici onayi istenebilir)...
-    powershell -NoProfile -Command "Start-Process netsh -ArgumentList 'advfirewall firewall add rule name=\"Kestirimci Bakim Port 3000\" dir=in action=allow protocol=TCP localport=3000' -Verb RunAs -Wait" >nul 2>&1
-    echo      ^> TCP Port 3000 guvenlik duvari izni tamamlandi.
+    powershell -NoProfile -Command "try { Start-Process netsh -ArgumentList 'advfirewall firewall add rule name=\"Kestirimci Bakim Port 3000\" dir=in action=allow protocol=TCP localport=3000' -Verb RunAs -Wait } catch {}" >nul 2>&1
 ) else (
     echo      ^> Port 3000 guvenlik duvari izni zaten aktif.
 )
@@ -38,15 +36,23 @@ echo.
 
 :: [3/5] Node.js paket kontrolu ve Backend + SQLite + MQTT Sunucusunu baslatma
 echo [3/5] Backend Sunucusu (Node.js + SQLite + MQTT) baslatiliyor...
-if not exist "%BACKEND_DIR%\node_modules" (
+pushd "%BACKEND_DIR%"
+if not exist "node_modules" (
     echo      ^> Gerekli paketler yukleniyor (npm install)...
-    pushd "%BACKEND_DIR%"
     call npm install
-    popd
 )
-start "Kestirimci Bakim - Backend Sunucu" cmd /k "cd /d "%BACKEND_DIR%" && title Kestirimci Bakim - Backend Sunucu (Port 3000) && node server.js"
-timeout /t 2 /nobreak >nul
-echo      ^> Backend sunucusu yeni pencerede baslatildi.
+start "Kestirimci Bakim - Backend Sunucu" cmd /k node server.js
+popd
+
+timeout /t 3 /nobreak >nul
+
+:: Sunucunun gercekten 3000 portunu dinledigini dogrula
+netstat -aon | findstr ":3000" | findstr "LISTENING" >nul 2>&1
+if %errorlevel% equ 0 (
+    echo      ^> Backend sunucusu aktif (http://localhost:3000).
+) else (
+    echo      ^> [UYARI] Sunucu henuz 3000 portunda gorunmedi, yeni acilan siyah pencereyi kontrol edin.
+)
 echo.
 
 :: [4/5] Mobil Wi-Fi / Hotspot IP tespiti ve opsiyonel USB (ADB) koprusu
